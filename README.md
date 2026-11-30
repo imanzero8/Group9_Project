@@ -65,6 +65,31 @@ This single command executes 7 stages:
 
 ---
 
+## Merkle Inclusion Proof Verification Details
+
+The CT log and verification pipeline implement **RFC 6962-compliant SHA-256 Merkle inclusion proofs** across [`ct/merkle_tree.py`](ct/merkle_tree.py), [`ct/log_server.py`](ct/log_server.py), [`monitor/auditor.py`](monitor/auditor.py), and [`client/verifier.py`](client/verifier.py).
+
+1. **Domain-Separated Hashing**:
+   - **Leaf Hash**: Computed over the DER-encoded X.509 certificate with a `0x00` prefix: `SHA-256(0x00 || cert_der)` (`MerkleTree.hash_leaf`).
+   - **Interior Node Hash**: Computed over child subtree hashes with a `0x01` prefix: `SHA-256(0x01 || left_hash || right_hash)` (`MerkleTree.hash_node`).
+   - Using separate `0x00` and `0x01` prefixes prevents second-preimage attacks where a leaf could be confused with an internal tree node.
+
+2. **Tree Splitting Rule**:
+   - For a log containing `n` entries (`n > 1`), the tree splits at `k`, the largest power of 2 strictly less than `n` (`MerkleTree._largest_power_of_2_less_than`).
+   - Leaves `0..k-1` form the left subtree and leaves `k..n-1` form the right subtree, producing a deterministic binary tree for any log size without padding or duplicate leaves.
+
+3. **Audit Path (Inclusion Proof) Generation**:
+   - Calling `CTLogServer.get_inclusion_proof_by_serial(cert_serial)` maps the certificate's database row (`entry_index - 1`) to its 0-based `leaf_index` and calls `MerkleTree.get_audit_proof_hex(leaf_index)`.
+   - Starting from the full tree of size `n`, `_audit_path` recurses into whichever subtree contains `leaf_index` and appends the Merkle Tree Hash (`_mth`) of the opposite sibling subtree, yielding $O(\log n)$ sibling hashes from bottom to top.
+
+4. **Cryptographic Root Reconstruction & Verification**:
+   - Both `CTMonitor.audit_log` and `CTAwareClient.verify` pass the certificate's `leaf_hash`, `leaf_index`, `tree_size`, `proof`, and expected `root_hash` to `MerkleTree.verify_audit_proof`.
+   - `_compute_root` climbs back up the tree using the same `k` split rule: at each level, if `idx < k`, it hashes `hash_node(left_computed, sibling)`; otherwise, it hashes `hash_node(sibling, right_computed)`.
+   - Verification succeeds if and only if the reconstructed root equals `expected_root`. Any alteration to the certificate data, `leaf_index`, `tree_size`, sibling hashes, or `root_hash` produces a root mismatch and fails verification.
+   - Before trusting `root_hash`, `CTMonitor` also validates the CT log's RSA-SHA256 signature on the Signed Tree Head (`CTMonitor.verify_sth_signature`).
+
+---
+
 ##  Individual CLI Commands
 
 ### 1. Initialize the Root CA
