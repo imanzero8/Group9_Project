@@ -35,11 +35,23 @@ toy_pki_ct/
 ├── data/
 │   └── pki_ct.db           # SQLite database
 ├── cli.py                  # CLI tool for TA live demo & PKI management
-├── demo_defense.py         # Automated live defense script for TA grading
+├── demo_defense.py         # Automated live defense script
 ├── test_ca.py              # Test suite for CA lifecycle & CRL
 ├── test_ct.py              # Test suite for Merkle tree & CT log
 ├── test_monitor.py         # Test suite for Monitor & Client verification
+├── requirements.txt
 └── README.md
+
+```
+
+---
+
+## Install
+
+The cryptography library is the only third-party dependency within this project and can be installed after download with:
+
+```bash
+pip install -r requirements.txt
 ```
 
 ---
@@ -50,7 +62,6 @@ toy_pki_ct/
 You can run the full automated defense demonstration with a single command passing the nominated domain:
 
 ```bash
-# Example: TA nominates "bank.corp" owned by "Bank Admin"
 python demo_defense.py --domain bank.corp --owner "Bank Admin"
 ```
 

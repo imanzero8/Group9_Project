@@ -1,0 +1,2 @@
+# Core cryptographic operations (X.509 certificates, RSA keys, CRLs, signatures)
+cryptography>=42.0.0
